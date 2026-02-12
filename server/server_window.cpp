@@ -12,14 +12,17 @@ ServerWindow::ServerWindow(QWidget *parent) : QMainWindow(parent)
     setupUi();
     _clients_work = false;
     _server_logic = new logic::ServerLogic(this);
+    // set signals from server logic to update UI
     connect(_server_logic, &logic::ServerLogic::clientsUpdated, this, &ServerWindow::updateClientsTable);
     connect(_server_logic, &logic::ServerLogic::clientsDataUpdated, this, &ServerWindow::updateClientsData);
     connect(_server_logic, &logic::ServerLogic::logMessage, this, &ServerWindow::appendLogMessage);
+    // start server logic
     _server_logic->start();
 }
 
 void ServerWindow::setupUi()
 {
+    // set window
     this->setObjectName("ServerWindow");
     this->resize(800, 600);
 
@@ -59,6 +62,7 @@ void ServerWindow::setupUi()
 
 void ServerWindow::on_startStopButton_clicked()
 {
+    // start/stop for all connected clients.
     if (_clients_work == false)
     {
         _server_logic->startAllClients();
@@ -78,6 +82,7 @@ void ServerWindow::updateClientsTable(const QString &client_id, const QString &i
     emit appendLogMessage("New client found: " + client_id);
 
     QList<QTableWidgetItem *> found_items = _clients_table->findItems(client_id, Qt::MatchExactly);
+    // add new client
     if (found_items.isEmpty())
     {
         int row = _clients_table->rowCount();
@@ -86,6 +91,7 @@ void ServerWindow::updateClientsTable(const QString &client_id, const QString &i
         _clients_table->setItem(row, 1, new QTableWidgetItem(ip_address));
         _clients_table->setItem(row, 2, new QTableWidgetItem("Connected"));
     }
+    // or update existing
     else
     {
         for (const auto &item : found_items)

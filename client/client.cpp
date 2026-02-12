@@ -12,13 +12,14 @@ Client::Client(QObject *parent) : QObject(parent), _socket(new QTcpSocket(this))
 {
     connect(_socket, &QTcpSocket::connected, this, &Client::onConnected);
     connect(_socket, &QTcpSocket::readyRead, this, &Client::onReadyRead);
-
+    // reconnect when disconnected
     connect(_socket, &QTcpSocket::disconnected, this, [this]() {
         _timer->stop();
         qDebug() << "Disconnected. Retrying...";
         connectToServer();
     });
-    _timer->setInterval(QRandomGenerator::global()->bounded(10, 100)); // Random interval between 10 and 100 ms
+    // random interval
+    _timer->setInterval(QRandomGenerator::global()->bounded(10, 100));
     connect(_timer, &QTimer::timeout, this, &Client::sendData);
     connectToServer();
 }
@@ -29,7 +30,8 @@ void Client::connectToServer()
     if (!_socket->waitForConnected(5000))
     {
         qDebug() << "Failed to connect: " << _socket->errorString();
-        QTimer::singleShot(5000, this, &Client::connectToServer); // Retry after 5 seconds
+        // retry after 5 seconds
+        QTimer::singleShot(5000, this, &Client::connectToServer);
     }
 }
 
@@ -43,6 +45,7 @@ void Client::onReadyRead()
     QByteArray data = _socket->readAll();
     if (!data.isEmpty())
     {
+        // command processing
         QJsonDocument confirmation = QJsonDocument::fromJson(data);
         if (confirmation.isObject())
         {
@@ -74,8 +77,9 @@ void Client::sendData()
 {
     QJsonObject data;
     QJsonObject payload;
-    int type = QRandomGenerator::global()->bounded(3);
 
+    // generate random data by type
+    int type = QRandomGenerator::global()->bounded(3);
     switch (type)
     {
     case 0:

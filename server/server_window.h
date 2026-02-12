@@ -31,6 +31,7 @@ class ServerWindow : public QMainWindow
 
   private:
     logic::ServerLogic *_server_logic;
+    // all widgets
     QWidget *_central_widget;
     QVBoxLayout *_main_layout;
     QHBoxLayout *_secondary_layout;
@@ -38,6 +39,7 @@ class ServerWindow : public QMainWindow
     QTableWidget *_data_table;
     QTextEdit *_log_text_edit;
     QPushButton *_start_stop_button;
+    // button status
     bool _clients_work;
 };
 } // namespace ui

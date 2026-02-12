@@ -25,8 +25,9 @@ class ServerLogic : public QObject
   public:
     explicit ServerLogic(QObject *parent = nullptr);
     bool isRunning() const;
+    // start server
     void start();
-    void stop();
+    // start/stop all clients
     void startAllClients();
     void stopAllClients();
     ~ServerLogic();
@@ -43,11 +44,15 @@ class ServerLogic : public QObject
     void onDataReceived();
 
   private:
-    qint16 findClientId(const QTcpSocket *socket);
+    // start/stop for specific client
     void sendStartCommand(QTcpSocket *socket, const qint16 id);
     void sendStopCommand(QTcpSocket *socket, const qint16 id);
+    // actual server
     QTcpServer *_tcp_server;
+    // since no load prerequesites is given, use naive algorithm to find socket
+    qint16 findClientId(const QTcpSocket *socket);
     QVector<ConnectedClient> _clients;
+    // connection counter for new connections
     qint16 _connection_id = 0;
 };
 } // namespace logic

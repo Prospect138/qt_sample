@@ -15,6 +15,7 @@ namespace logic
 
 ServerLogic::ServerLogic(QObject *parent) : QObject(parent), _tcp_server(new QTcpServer(this))
 {
+    // connect QTcpServer signals to handle connections and acceptError
     connect(_tcp_server, &QTcpServer::newConnection, this, &ServerLogic::onNewConnection);
     connect(_tcp_server, &QTcpServer::acceptError, this, [this](QAbstractSocket::SocketError socketError) {
         emit logMessage("Server accept error: " + _tcp_server->errorString());
@@ -28,6 +29,7 @@ bool ServerLogic::isRunning() const
 
 void ServerLogic::start()
 {
+    // start lister server
     if (!(_tcp_server->listen(QHostAddress::LocalHost, 12345)))
     {
         emit logMessage("Failed to start server: " + _tcp_server->errorString());
@@ -38,11 +40,13 @@ void ServerLogic::start()
 
 void ServerLogic::stop()
 {
+    // stop server
     if (_tcp_server->isListening())
     {
         _tcp_server->close();
     }
 
+    // free clients and their sockets
     for (auto &client : _clients)
     {
         if (client.socket)
@@ -78,6 +82,7 @@ void ServerLogic::stopAllClients()
 
 qint16 ServerLogic::findClientId(const QTcpSocket *socket)
 {
+    // since no load prerequesites is given, use naive algorithm to find socket
     qint16 client_id = -1;
     for (const auto &client : _clients)
     {
