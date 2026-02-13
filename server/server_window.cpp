@@ -123,6 +123,12 @@ void ServerWindow::updateClientsData(const QString &clientId, const QString &dat
     _data_table->setItem(row, 1, new QTableWidgetItem(dataType));
     _data_table->setItem(row, 2, new QTableWidgetItem(dataContent));
     _data_table->setItem(row, 3, new QTableWidgetItem(timestamp.toString()));
+
+    if (_data_table->rowCount() > MAX_ROWS)
+    {
+        _data_table->removeRow(0);
+    }
+    _data_table->scrollToBottom();
 }
 
 void ServerWindow::appendLogMessage(const QString &message)
@@ -132,13 +138,7 @@ void ServerWindow::appendLogMessage(const QString &message)
 
 ServerWindow::~ServerWindow()
 {
-    _server_logic->stop();
-    delete _server_logic;
-    delete _central_widget;
-    delete _clients_table;
-    delete _data_table;
-    delete _log_text_edit;
-    delete _start_stop_button;
+    // All memory ll be freed with QObjects
 }
 
 } // namespace ui

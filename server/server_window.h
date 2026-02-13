@@ -41,6 +41,7 @@ class ServerWindow : public QMainWindow
     QPushButton *_start_stop_button;
     // button status
     bool _clients_work;
+    const int MAX_ROWS = 300;
 };
 } // namespace ui
 #endif // SERVERWINDOW_H

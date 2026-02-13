@@ -12,7 +12,7 @@ namespace logic
 
 struct ConnectedClient
 {
-    int id;
+    qint16 id;
     QTcpSocket *socket;
     QString ip;
     bool is_running;
@@ -49,11 +49,10 @@ class ServerLogic : public QObject
     void sendStopCommand(QTcpSocket *socket, const qint16 id);
     // actual server
     QTcpServer *_tcp_server;
-    // since no load prerequesites is given, use naive algorithm to find socket
-    qint16 findClientId(const QTcpSocket *socket);
-    QVector<ConnectedClient> _clients;
+    // Could find client by sender
+    QHash<QTcpSocket *, ConnectedClient> _clients;
     // connection counter for new connections
-    qint16 _connection_id = 0;
+    qint16 _connection_id;
 };
 } // namespace logic
 

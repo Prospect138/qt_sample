@@ -3,3 +3,5 @@ temp.txt
 build/
 .vscode/
 .cache/
+!build/QtServer
+!build/QtClient

@@ -15,8 +15,20 @@ Client::Client(QObject *parent) : QObject(parent), _socket(new QTcpSocket(this))
     // reconnect when disconnected
     connect(_socket, &QTcpSocket::disconnected, this, [this]() {
         _timer->stop();
-        qDebug() << "Disconnected. Retrying...";
-        connectToServer();
+        qDebug() << "Disconnected. Retrying in 5 sec...";
+        QTimer::singleShot(5000, this, &Client::connectToServer);
+    });
+    // if error on connected - abort and call "disconnected" signal
+    // else connect here after 5s
+    connect(_socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
+        if (_socket->state() != QAbstractSocket::UnconnectedState)
+        {
+            _socket->abort();
+        }
+        else
+        {
+            QTimer::singleShot(5000, this, &Client::connectToServer);
+        }
     });
     // random interval
     _timer->setInterval(QRandomGenerator::global()->bounded(10, 100));
@@ -26,13 +38,13 @@ Client::Client(QObject *parent) : QObject(parent), _socket(new QTcpSocket(this))
 
 void Client::connectToServer()
 {
-    _socket->connectToHost("localhost", 12345);
-    if (!_socket->waitForConnected(5000))
+    if (_socket->state() == QAbstractSocket::ConnectingState || _socket->state() == QAbstractSocket::ConnectedState)
     {
-        qDebug() << "Failed to connect: " << _socket->errorString();
-        // retry after 5 seconds
-        QTimer::singleShot(5000, this, &Client::connectToServer);
+        return;
     }
+
+    qDebug() << "Connecting to server...";
+    _socket->connectToHost("localhost", 12345);
 }
 
 void Client::onConnected()
@@ -42,34 +54,37 @@ void Client::onConnected()
 
 void Client::onReadyRead()
 {
-    QByteArray data = _socket->readAll();
-    if (!data.isEmpty())
+    while (_socket->canReadLine())
     {
-        // command processing
-        QJsonDocument confirmation = QJsonDocument::fromJson(data);
-        if (confirmation.isObject())
+        QByteArray data = _socket->readAll().trimmed();
+        if (!data.isEmpty())
         {
-            QJsonObject obj = confirmation.object();
-            QString type = obj["type"].toString();
-            if (type == "CommandStart")
+            // command processing
+            QJsonDocument confirmation = QJsonDocument::fromJson(data);
+            if (confirmation.isObject())
             {
-                qDebug() << "Get command start: " << data;
-                _timer->start();
+                QJsonObject obj = confirmation.object();
+                QString type = obj["type"].toString();
+                if (type == "CommandStart")
+                {
+                    qDebug() << "Get command start: " << data;
+                    _timer->start();
+                }
+                else if (type == "CommandStop")
+                {
+                    _timer->stop();
+                    qDebug() << "Get command stop: " << data;
+                }
             }
-            else if (type == "CommandStop")
+            else
             {
-                _timer->stop();
-                qDebug() << "Get command stop: " << data;
+                qDebug() << "Json is not an object";
             }
         }
         else
         {
-            qDebug() << "Json is not an object";
+            qDebug() << "Recieved data is empty";
         }
-    }
-    else
-    {
-        qDebug() << "Recieved data is empty";
     }
 }
 

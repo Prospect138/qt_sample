@@ -20,6 +20,7 @@ ServerLogic::ServerLogic(QObject *parent) : QObject(parent), _tcp_server(new QTc
     connect(_tcp_server, &QTcpServer::acceptError, this, [this](QAbstractSocket::SocketError socketError) {
         emit logMessage("Server accept error: " + _tcp_server->errorString());
     });
+    _connection_id = 0;
 }
 
 bool ServerLogic::isRunning() const
@@ -38,32 +39,6 @@ void ServerLogic::start()
     emit logMessage("Server started on port 12345");
 }
 
-void ServerLogic::stop()
-{
-    // stop server
-    if (_tcp_server->isListening())
-    {
-        _tcp_server->close();
-    }
-
-    // free clients and their sockets
-    for (auto &client : _clients)
-    {
-        if (client.socket)
-        {
-            client.socket->disconnect(this);
-            client.socket->disconnectFromHost();
-            if (client.socket->state() != QAbstractSocket::UnconnectedState)
-            {
-                client.socket->waitForDisconnected(500);
-            }
-            client.socket->deleteLater();
-        }
-    }
-    _clients.clear();
-    emit logMessage("Server stopped");
-}
-
 void ServerLogic::startAllClients()
 {
     for (auto &client : _clients)
@@ -80,21 +55,6 @@ void ServerLogic::stopAllClients()
     }
 }
 
-qint16 ServerLogic::findClientId(const QTcpSocket *socket)
-{
-    // since no load prerequesites is given, use naive algorithm to find socket
-    qint16 client_id = -1;
-    for (const auto &client : _clients)
-    {
-        if (client.socket == socket)
-        {
-            client_id = client.id;
-            break;
-        }
-    }
-    return client_id;
-}
-
 void ServerLogic::sendStartCommand(QTcpSocket *socket, const qint16 id)
 {
     if (socket)
@@ -104,8 +64,7 @@ void ServerLogic::sendStartCommand(QTcpSocket *socket, const qint16 id)
         confirmation["clientId"] = id;
 
         QJsonDocument doc(confirmation);
-        socket->write(doc.toJson());
-        socket->flush();
+        socket->write(doc.toJson(QJsonDocument::Compact) + "\n");
         emit logMessage("Command start for client" + QString::number(id) + " is sent");
     }
     else
@@ -123,7 +82,7 @@ void ServerLogic::sendStopCommand(QTcpSocket *socket, const qint16 id)
         confirmation["clientId"] = id;
 
         QJsonDocument doc(confirmation);
-        socket->write(doc.toJson());
+        socket->write(doc.toJson(QJsonDocument::Compact) + "\n");
         socket->flush();
         emit logMessage("Command stop for client" + QString::number(id) + " is sent");
     }
@@ -140,9 +99,11 @@ void ServerLogic::onNewConnection()
         return;
 
     connect(client_socket, &QTcpSocket::disconnected, this, &ServerLogic::onClientDisconnected);
+    connect(client_socket, &QTcpSocket::errorOccurred, this,
+            [client_socket](QAbstractSocket::SocketError) { client_socket->deleteLater(); });
     ConnectedClient client{_connection_id, client_socket, client_socket->peerAddress().toString(), false};
     emit clientsUpdated(QString::number(_connection_id), client_socket->peerAddress().toString(), true);
-    _clients.push_back(std::move(client));
+    _clients[client_socket] = client;
 
     connect(client_socket, &QTcpSocket::readyRead, this, &ServerLogic::onDataReceived);
 
@@ -163,10 +124,17 @@ void ServerLogic::onDataReceived()
         {
             QJsonObject obj = doc.object();
             QString data_type = obj["type"].toString();
-            QJsonDocument payloadDoc(obj["payload"].toObject());
-            QString payload = payloadDoc.toJson(QJsonDocument::Compact);
-            QString client_id_str = QString::number(findClientId(socket));
-            emit clientsDataUpdated(client_id_str, data_type, payload, QDateTime::currentDateTime());
+            if (obj.contains("payload"))
+            {
+                QJsonDocument payloadDoc(obj["payload"].toObject());
+                QString payload = payloadDoc.toJson(QJsonDocument::Compact);
+                QString client_id_str = QString::number(_clients[socket].id);
+                emit clientsDataUpdated(client_id_str, data_type, payload, QDateTime::currentDateTime());
+            }
+            else
+            {
+                emit logMessage("No payload found in json");
+            }
         }
         else
         {
@@ -181,8 +149,7 @@ void ServerLogic::onClientDisconnected()
     if (!socket)
         return;
 
-    auto it = std::remove_if(_clients.begin(), _clients.end(),
-                             [&](const ConnectedClient &client) { return client.socket == socket; });
+    auto it = _clients.find(socket);
     if (it != _clients.end())
     {
         QString client_id_str = QString::number(it->id);
@@ -204,7 +171,7 @@ ServerLogic::~ServerLogic()
         {
             client.socket->disconnect(this);
             client.socket->abort();
-            delete client.socket;
+            client.socket->deleteLater();
         }
     }
     _clients.clear();

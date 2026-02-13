@@ -22,7 +22,6 @@ class Client : public QObject
     void sendData();
     QTcpSocket *_socket;
     QTimer *_timer;
-    QThread *_clientThread;
 };
 
 #endif // CLIENT_H
