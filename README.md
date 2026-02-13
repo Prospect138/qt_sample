@@ -15,3 +15,6 @@ Server logic is responsible for handling connections from clients, receiving dat
 Client serves several things:
 
 First, it establish TCP connection with server, and after server send its ack, client is ready to receive commands from server. When command start is recieved, client starts timer and sends specifi data (described in task) to server with variable period from 10 to 100 ms. After recieving stop command, timer is stopped too and no data is sent since it controlled by that timer. If server is down after establishing connection, client will try to reconnect every 5 seconds.
+
+### Build
+Built and tested with CMake version 4.2.1 and Qt version 6.10.1 on Arch Linux x86_64 (Linux 6.18.4-arch1-1). You could build it with CMake by yourself or use executables from build/ dir.

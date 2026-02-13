@@ -3,6 +3,7 @@
 
 int main(int argc, char *argv[])
 {
+    qDebug() << "Qt Version:" << qVersion();
     QApplication a(argc, argv);
     ui::ServerWindow w;
     w.show();

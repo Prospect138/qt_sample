@@ -1,6 +1,6 @@
 temp.txt
 .clang-format
-build/
+build/*
 .vscode/
 .cache/
 !build/QtServer
